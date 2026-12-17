@@ -1367,7 +1367,7 @@ function vConcepto(){
   if($('bRep'))$('bRep').onclick=()=>formReprogramar(c);
   if($('bFec'))$('bFec').onclick=()=>formFechas(c);
   if($('bEdC'))$('bEdC').onclick=()=>formConcepto(c);
-  if($('bFin'))$('bFin').onclick=async()=>{if(!confirm('¿Marcar '+c.clave+' como terminado al 100%?'))return;
+  if($('bFin'))$('bFin').onclick=async()=>{
     try{const r=await q(x=>x.from('obra_conceptos').update({avance_pct:100,fecha_fin_real:today()}).eq('id',c.id).select().single());Object.assign(c,r);actualizarAvance();toast('Concepto terminado');pintar();}catch(e){toast(e.message);}};
 }
 function formFechas(c){
