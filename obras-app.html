@@ -1080,14 +1080,15 @@ function tCapturar(){
   <div class="card"><div class="step" id="st3"><i>3</i>Descripción y avance</div>
     <textarea id="desc" placeholder="Qué se hizo. Ej: Colado de columnas de fosa de tanques hasta altura inferior de trabes"></textarea>
     <label for="com">Comentario (opcional)</label><input id="com" placeholder="Observaciones, faltantes, clima…">
-    <label for="av">% de cumplimiento del concepto</label><div class="range"><input type="range" id="av" min="0" max="100" step="5"><b id="avV"></b></div>
-    <label for="cant">Cantidad ejecutada (opcional)</label><div class="unit"><input id="cant" type="number" step="any" inputmode="decimal" placeholder="Para el generador"><span id="cantU"></span></div>
+    <label for="av">% de cumplimiento del concepto</label><div class="range"><input type="range" id="av" min="0" max="100" step="1"><b id="avV"></b></div>
+    <label for="cant">Cantidad ejecutada en esta evidencia</label><div class="unit"><input id="cant" type="number" step="any" inputmode="decimal" placeholder="Se llena sola con el %"><span id="cantU"></span></div>
+    <small class="help" id="cantH"></small><div class="warn" id="cantW" hidden></div>
     <div class="meta"><span>${IC.clock.replace('<svg','<svg width="13" height="13"')} <span id="mF"></span></span><span id="mG">Ubicación pendiente</span></div>
     <button class="linkbtn" id="chF" type="button">Cambiar fecha</button><input type="date" id="fec" hidden></div>
   <div class="savebar"><button class="btn red" id="bsave" disabled>${IC.check}Guardar evidencia</button></div>`;
   $('pk').onclick=()=>abrirBuscador(c=>{draft.clave=c.clave;draft.avance=null;pintaCaptura();});
   $('gal').onclick=()=>{fotoDestino=null;$('fgal').click();};
-  $('desc').oninput=chk;$('av').oninput=()=>{draft.avance=+$('av').value;$('avV').textContent=draft.avance+'%';};
+  $('desc').oninput=chk;$('av').oninput=()=>{draft.avance=+$('av').value;$('avV').textContent=draft.avance+'%';autoCant();};$('cant').oninput=autoAv;
   $('chF').onclick=()=>{$('fec').hidden=false;$('chF').hidden=true;};
   $('fec').value=today();$('fec').oninput=fechaTx;
   $('bsave').onclick=guardarEvidencia;
@@ -1098,9 +1099,10 @@ function pintaCaptura(){
   const c=draft.clave&&S.byCode.get(draft.clave);const b=$('pk');if(!b)return;
   if(c){b.classList.add('set');const g=grupoDe(c.clave);
     $('pkTx').innerHTML=`<span class="code">${esc(c.clave)}</span>${esc(corto(c.descripcion,80))}<small>${esc(etiquetaPartida(c.partida))}${g&&g!==c.clave?' / '+esc(nombreC(g)):''} · toca para cambiar</small>`;
-    const grp=c.es_grupo;$('cant').disabled=grp;$('cant').placeholder=grp?'Solo para conceptos, no para grupos':'Para el generador';$('cantU').textContent=grp?'':(c.unidad||'');
-    const a=draft.avance!=null?draft.avance:Math.round(avanceC(c)/5)*5;$('av').value=a;$('avV').textContent=a+'%';draft.avance=a;}
-  else{b.classList.remove('set');$('pkTx').textContent='Toca para buscar el concepto del catálogo';$('av').value=0;$('avV').textContent='0%';}
+    const grp=c.es_grupo;$('cant').disabled=grp;$('cant').placeholder=grp?'Solo para conceptos, no para grupos':'Se llena sola con el %';$('cantU').textContent=grp?'':(c.unidad||'');
+    const a=draft.avance!=null?draft.avance:Math.round(avanceC(c));$('av').value=a;$('avV').textContent=a+'%';draft.avance=a;
+    $('cantH').textContent=!grp&&c.cantidad>0?`Ya ejecutado ${num(ejPrevio(c))} de ${num(c.cantidad)} ${c.unidad||''} · al mover el % se calcula la cantidad`:'';avisoCant();}
+  else{b.classList.remove('set');$('pkTx').textContent='Toca para buscar el concepto del catálogo';$('av').value=0;$('avV').textContent='0%';$('cantH').textContent='';$('cantW').hidden=true;}
   const ph=$('phs');let h='';
   for(let i=0;i<3;i++){const f=draft.fotos[i];
     if(f)h+=`<div class="slot"><img src="${f.url}" alt="Foto ${i+1}"><button class="x" data-r="${i}" aria-label="Quitar foto">${IC.x}</button></div>`;
@@ -1110,6 +1112,17 @@ function pintaCaptura(){
   ph.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{draft.fotos.splice(+x.dataset.r,1);pintaCaptura();});
   $('gal').hidden=draft.fotos.length>=3;chk();
 }
+/* % ↔ cantidad: la cantidad de la evidencia es lo que falta para llegar al % elegido */
+const conCant=c=>c&&!c.es_grupo&&Number(c.cantidad)>0;
+function ejPrevio(c){return S.ev.filter(e=>e.concepto_clave===c.clave).reduce((a,e)=>a+(Number(e.cantidad)||0),0);}
+function autoCant(){const c=draft.clave&&S.byCode.get(draft.clave);if(!conCant(c))return;
+  const v=draft.avance/100*Number(c.cantidad)-ejPrevio(c);$('cant').value=v>0.0001?+v.toFixed(2):'';avisoCant();}
+function autoAv(){const c=draft.clave&&S.byCode.get(draft.clave);if(!conCant(c))return;
+  const n=Number($('cant').value)||0;const a=Math.round(Math.min(100,(ejPrevio(c)+n)/Number(c.cantidad)*100));
+  draft.avance=Math.max(a,0);$('av').value=draft.avance;$('avV').textContent=draft.avance+'%';avisoCant();}
+function excede(c,n){return conCant(c)&&ejPrevio(c)+n>Number(c.cantidad)+0.0001;}
+function avisoCant(){const w=$('cantW');if(!w)return;const c=draft.clave&&S.byCode.get(draft.clave);const n=Number($('cant').value)||0;
+  if(excede(c,n)){w.hidden=false;w.textContent=`Excede lo presupuestado: quedaría ${num(ejPrevio(c)+n)} de ${num(c.cantidad)} ${c.unidad||''}. Revisa que sea la cantidad y no el %.`;}else w.hidden=true;}
 function chk(){const a=!!draft.clave,b=draft.fotos.length>0,c=!!($('desc')&&$('desc').value.trim());
   $('st1').classList.toggle('done',a);$('st2').classList.toggle('done',b);$('st3').classList.toggle('done',c);$('bsave').disabled=!(a&&b&&c);}
 async function agregarFotos(list,destino){
@@ -1128,6 +1141,8 @@ function pedirGps(){
 function gpsOk(){const m=$('mG');if(m){m.classList.add('ok');m.textContent='Ubicación registrada ±'+gps.acc+' m';}}
 
 async function guardarEvidencia(){
+  {const c0=S.byCode.get(draft.clave),v0=$('cant').value;
+   if(v0!==''&&excede(c0,Number(v0))&&!confirm('La cantidad pasa de lo presupuestado ('+num(c0.cantidad)+' '+(c0.unidad||'')+'). ¿Guardar de todos modos?'))return;}
   const b=$('bsave');b.disabled=true;b.innerHTML='<span class="spin"></span> Guardando…';
   const id=uuid();const fecha=$('fec').value||today();const c=S.byCode.get(draft.clave);
   const cant=$('cant').value;
