@@ -17,6 +17,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{--navy:#1D2E73;--navy2:#14204f;--red:#E7402B;--ink:#1b2133;--mute:#5d6680;--line:#d9dde8;--bg:#eef1f7;--ok:#1f8a4c;--warn:#b7791f;--nav:64px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1036,6 +1037,7 @@ function vSemana(){
       <label for="rf">Fecha de entrega (portada)</label><input type="date" id="rf" value="${iso(new Date(b.getTime()+DAY))}">
       <div class="btns"><button class="btn red" id="gen" ${l.length?'':'disabled'}>${IC.dl}Descargar PDF</button>
       <button class="btn ghost" id="genP" ${l.length?'':'disabled'}>${IC.dl}PowerPoint</button>
+      ${puedeAdm()?`<button class="btn ghost" id="genW" ${l.length?'':'disabled'}>${IC.dl}Presentación Winstar</button><button class="btn ghost" id="datW">${IC.edit}Datos Winstar</button>`:''}
       ${puedeAdm()&&l.length?`<button class="btn ghost" id="env">${IC.check}${r&&r.estado==='enviado'?'Enviado':'Marcar como enviado'}</button>`:''}</div></div>
     ${progSem.length?`<div class="card"><h3>Programado para esta semana</h3>${progSem.map(c=>`<div class="pp" data-c="${esc(c.clave)}" style="cursor:pointer"><div class="pn"><span class="code">${esc(c.clave)}</span>${esc(corto(c.descripcion,70))}<span class="v">${pct(avanceC(c))}</span></div><div class="bar"><i class="${vencido(c)?'bad':''}" style="width:${avanceC(c)}%"></i></div></div>`).join('')}</div>`:''}
     <h2>Evidencias</h2><div id="evs">${l.length?'':'<p class="empty">Sin evidencias esta semana.</p>'}</div>`;
@@ -1051,6 +1053,13 @@ function vSemana(){
     if($('gen')){$('gen').disabled=false;$('genP').disabled=false;}bt.innerHTML=txt;};
   $('gen').onclick=()=>generar('pdf',$('gen'));
   $('genP').onclick=()=>generar('pptx',$('genP'));
+  if($('datW'))$('datW').onclick=()=>formWinstar(w);
+  if($('genW'))$('genW').onclick=async()=>{const bt=$('genW'),txt=bt.innerHTML;bt.disabled=true;bt.innerHTML='<span class="spin"></span> Generando…';
+    try{const f=await reporteWinstar(w);entregarArchivo(f.blob,f.name,'pptx');
+      try{await q(c=>c.from('obra_reportes').upsert({obra_id:S.obra.id,semana:w,estado:r&&r.estado==='enviado'?'enviado':'revisado',generado_por:S.me.email,generado_en:new Date().toISOString()},{onConflict:'obra_id,semana'}));
+        S.reportes=await todos('obra_reportes','*',x=>x.eq('obra_id',S.obra.id));}catch(e){console.warn('obra_reportes',e);}}
+    catch(e){console.error(e);form('No se pudo generar',`<p class="help">${esc(e&&e.message||String(e))}</p><p class="help">Toma captura de este mensaje y envíalo a sistemas.</p><button class="btn" id="errX">Cerrar</button>`);$('errX').onclick=cerrarForm;}
+    if($('genW')){bt.disabled=false;bt.innerHTML=txt;}};
   if($('env'))$('env').onclick=async()=>{try{await q(c=>c.from('obra_reportes').upsert({obra_id:S.obra.id,semana:w,estado:'enviado',generado_por:S.me.email},{onConflict:'obra_id,semana'}));
     S.reportes=await todos('obra_reportes','*',x=>x.eq('obra_id',S.obra.id));toast('Semana '+w+' marcada como enviada');pintar();}catch(e){toast(e.message);}};
 }
@@ -1783,5 +1792,6 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-obras.js'
 })();
 
 </script>
+<script src="winstar-reporte.js"></script>
 </body>
 </html>
