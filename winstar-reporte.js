@@ -265,6 +265,10 @@
      Datos que no existen en la app se guardan como JSON en el almacenamiento de la obra:
        <obra>/winstar/config.json   → datos fijos de la obra para Winstar (contratista, fechas de contrato, plantilla, fotos de ubicación)
        <obra>/winstar/S<n>.json     → capturas de la semana n (clima, pendientes, observaciones)                       */
+  /* La app de Obras corre dentro de su propio bloque: le pasa aquí sus funciones (ver winApp() en obras-app.html). */
+  function conApp(ctx) {
+  const { S, urlCache, firmar, subir, form, cerrarForm, toast, $, esc, IC, comprimir, rango, iso, semana, hojas, finC, avanceC, pd, DAY, corto, cmpCode,
+    partidas, programadoPartida, avanceGeneral, avancePartida, fmtF } = ctx;
   const base = () => S.obra.id + '/winstar/';
   async function leerJSON(path) {
     try { urlCache.delete(path); const [u] = await firmar([path]); if (!u) return null;
@@ -404,5 +408,8 @@
     const nom = (obra.estacion || 'Obra').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ ]+/g, '').trim().replace(/\s+/g, '_');
     return { blob, name: 'Reporte_Construccion_' + nom + '_S' + semC + '.pptx' };
   }
-  root.formWinstar = formWinstar; root.reporteWinstar = reporteWinstar;
+  return { formWinstar, reporteWinstar };
+  }
+  root.formWinstar = (w, ctx) => conApp(ctx).formWinstar(w);
+  root.reporteWinstar = (w, ctx) => conApp(ctx).reporteWinstar(w);
 })(window);
