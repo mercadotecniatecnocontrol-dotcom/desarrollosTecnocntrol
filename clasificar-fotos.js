@@ -8,10 +8,10 @@
 (function (root) {
   root.clasificarFotos = function (ctx) {
     const { S, $, esc, IC, form, cerrarForm, toast, comprimir, uuid, semana, rango, today, fmtF, iso, corto, cmpCode, avanceC, finC, hojas,
-      etiquetaPartida, abrirBuscador, num, zonaSoltar, enviarEvidencia, colaPut, aplicarLocal, actualizarAvance, pintar } = ctx;
+      etiquetaPartida, abrirBuscador, num, zonaSoltar, enviarEvidencia, colaPut, aplicarLocal, actualizarAvance, pintar, q } = ctx;
 
     // fotos: {id, url, blob, claves:[], general:false, subida:false}
-    const st = { fecha: today(), fotos: [], i: 0, area: null, filtro: '', paso: 1, datos: {} };
+    const st = { fecha: today(), fotos: [], i: 0, area: null, filtro: '', paso: 1, datos: {}, nuevoAd: false };
 
     const areas = () => [...new Set(S.cat.map(c => c.partida))].filter(Boolean).sort(cmpCode);
     const nomArea = p => etiquetaPartida(p).replace(/^\S+\s/, '');
@@ -87,8 +87,14 @@
         <div class="card"><div class="step${f.claves.length ? ' done' : ''}"><i>B</i>Conceptos que se ven en esta foto <small style="font-weight:400">(puedes marcar varios)</small></div>
           <input id="cf-q" placeholder="Buscar: castillo, firme, registro… (busca en todas las áreas)" value="${esc(st.filtro)}">
           <div style="max-height:${ancho ? '52vh' : '360px'};overflow:auto;margin-top:8px">${area || st.filtro ? sugeridos(area).map(([t, l]) => l.length ? `<p class="help" style="margin:10px 0 4px"><b>${t}</b> (${l.length})</p>` + l.slice(0, 80).map(c => { const on = f.claves.includes(c.clave);
-            return `<button type="button" class="item" data-c="${esc(c.clave)}" style="width:100%;text-align:left;display:flex;gap:10px;align-items:flex-start;${on ? 'background:#e1f3e8;' : ''}"><span style="flex:0 0 22px;height:22px;border-radius:6px;border:2px solid ${on ? 'var(--ok)' : '#c4cad8'};background:${on ? 'var(--ok)' : '#fff'};color:#fff;display:grid;place-items:center;font-weight:700">${on ? '✓' : ''}</span><span><span class="code">${esc(c.clave)}</span>${esc(corto(c.descripcion, 95))}<small style="display:block">${esc(c.unidad || '')} · avance ${num(avanceC(c))}%</small></span></button>`; }).join('') : '').join('')
-            : '<p class="help">Elige primero el área o escribe en el buscador.</p>'}</div></div>`}
+            return `<button type="button" class="item" data-c="${esc(c.clave)}" style="width:100%;text-align:left;display:flex;gap:10px;align-items:flex-start;${on ? 'background:#e1f3e8;' : ''}"><span style="flex:0 0 22px;height:22px;border-radius:6px;border:2px solid ${on ? 'var(--ok)' : '#c4cad8'};background:${on ? 'var(--ok)' : '#fff'};color:#fff;display:grid;place-items:center;font-weight:700">${on ? '✓' : ''}</span><span><span class="code">${esc(c.clave)}</span>${c.es_adicional ? '<span class="chip warn" style="font-size:11px;padding:1px 7px;margin-right:4px">Adicional</span>' : ''}${esc(corto(c.descripcion, 95))}<small style="display:block">${esc(c.unidad || '')} · avance ${num(avanceC(c))}%</small></span></button>`; }).join('') : '').join('')
+            : '<p class="help">Elige primero el área o escribe en el buscador.</p>'}</div>
+          ${area ? (st.nuevoAd ? `<div style="border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px"><b>Nuevo concepto adicional en ${esc(nomArea(area))}</b>
+            <p class="help" style="margin:4px 0 6px">Para trabajos que no vienen en el catálogo (ej. cerámica de baño). Se agrega como <b>${esc(claveAd())}</b> sin tocar los conceptos que ya existen.</p>
+            <textarea id="cf-adD" placeholder="Descripción. Ej: Suministro y colocación de cerámica en muros de baño"></textarea>
+            <div class="row2"><div><label for="cf-adU">Unidad</label><input id="cf-adU" placeholder="m2, pza, lote"></div><div><label for="cf-adQ">Cantidad total (opcional)</label><input id="cf-adQ" type="number" step="any" inputmode="decimal"></div></div>
+            <div class="btns" style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px"><button class="btn ghost" id="cf-adX" type="button">Cancelar</button><button class="btn red" id="cf-adS" type="button">${IC.check}Agregar y marcar en esta foto</button></div></div>`
+            : `<button class="linkbtn" id="cf-ad" type="button">+ Agregar concepto adicional (no está en el catálogo)</button>`) : ''}</div>`}
         </div></div><div style="height:8px"></div>`;
     }
     function paso3() {
@@ -107,6 +113,23 @@
         ${tarjetas || '<p class="help">No hay fotos con concepto.</p>'}
         <div class="btns" style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="btn ghost" id="cf-volver" type="button">← Seguir clasificando</button>
         ${ks.length ? `<button class="btn red" id="cf-up" type="button">${IC.check}Subir ${ks.reduce((a, k) => a + Math.ceil(m.get(k).length / 3), 0)} evidencias de ${ks.length} conceptos</button>` : ''}</div>`;
+    }
+
+    /* conceptos adicionales: claves AD-1, AD-2… dentro del área elegida (no cambia nada de lo existente) */
+    function claveAd() { let max = 0; S.cat.forEach(c => { const m = /^AD-(\d+)$/.exec(c.clave); if (m) max = Math.max(max, +m[1]); }); return 'AD-' + (max + 1); }
+    async function guardarAd() {
+      const f = cur(), desc = $('cf-adD').value.replace(/\s+/g, ' ').trim();
+      if (!desc) { toast('Escribe la descripción del concepto adicional'); $('cf-adD').focus(); return; }
+      const b = $('cf-adS'); b.disabled = true;
+      try {
+        const clave = claveAd(), cant = $('cf-adQ').value === '' ? null : Number($('cf-adQ').value);
+        const orden = Math.max(0, ...S.cat.map(x => Number(x.orden) || 0)) + 1;
+        const fila = await q(x => x.from('obra_conceptos').insert({ obra_id: S.obra.id, clave, partida: st.area, nivel: 2, descripcion: desc, unidad: $('cf-adU').value.trim() || null,
+          cantidad: cant, es_grupo: false, es_equipo: false, es_adicional: true, orden }).select().single());
+        S.cat.push(fila); S.cat.sort((a, c) => cmpCode(a.clave, c.clave)); S.byCode.set(fila.clave, fila);
+        f.general = false; f.claves = [...f.claves, fila.clave]; st.nuevoAd = false;
+        toast('Concepto adicional ' + fila.clave + ' agregado'); pintar_();
+      } catch (e) { toast('No se pudo agregar: ' + (e.message || e), 6000); b.disabled = false; }
     }
 
     /* ---------- acciones ---------- */
@@ -140,7 +163,10 @@
         $('cf-gen').onclick = () => { f.general = !f.general; if (f.general) { f.claves = []; siguiente(); } else pintar_(); };
         $('cf-igu').onclick = () => { const p = pend()[st.i - 1]; f.general = p.general; f.claves = [...p.claves]; siguiente(); };
         document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { f.claves = f.claves.filter(k => k !== b.dataset.x); pintar_(); });
-        document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { st.area = b.dataset.a; st.filtro = ''; pintar_(); });
+        document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { st.area = b.dataset.a; st.filtro = ''; st.nuevoAd = false; pintar_(); });
+        if ($('cf-ad')) $('cf-ad').onclick = () => { st.nuevoAd = true; pintar_(); setTimeout(() => $('cf-adD') && $('cf-adD').focus(), 30); };
+        if ($('cf-adX')) $('cf-adX').onclick = () => { st.nuevoAd = false; pintar_(); };
+        if ($('cf-adS')) $('cf-adS').onclick = guardarAd;
         if ($('cf-q')) $('cf-q').oninput = () => { st.filtro = $('cf-q').value; const pos = $('cf-q').selectionStart; pintar_(); const q = $('cf-q'); q.focus(); q.setSelectionRange(pos, pos); };
         document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const k = b.dataset.c; f.general = false;
           f.claves = f.claves.includes(k) ? f.claves.filter(x => x !== k) : [...f.claves, k]; pintar_(); });
