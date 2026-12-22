@@ -208,6 +208,7 @@
   const cortoW = (s, n) => (s = (s || '').replace(/\s+/g, ' ').trim()).length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
   function filaConcepto(c) {
     const u = (c.unidad || '').toUpperCase().replace(/\./g, '').trim(), f = [cortoW(c.desc, 70), '', '', '', '', Math.round(c.pct) + '%'];
+    if (!(Number(c.cant) > 0)) return f;   // sin cantidad capturada: la celda queda vacía (no "0")
     if (u === 'M2') f[1] = num(c.cant); else if (u === 'M' || u === 'ML') f[2] = num(c.cant); else if (u === 'M3') f[3] = num(c.cant);
     else f[4] = u === 'PZA' ? num(c.cant) : num(c.cant) + ' ' + u;
     return f;
@@ -216,10 +217,12 @@
   function datosWinstar(o, w, extra) {
     const mes = MESES[+w.corte.slice(5, 7) - 1] + ' ' + w.corte.slice(0, 4);
     const bloques = [];
-    w.areas.forEach(a => { for (let i = 0; i < a.conceptos.length; i += 3) {
-      const cs = a.conceptos.slice(i, i + 3), fotos = [];
+    w.areas.forEach(a => { const nb = Math.ceil(a.conceptos.length / 3), tam = Math.ceil(a.conceptos.length / nb);   // reparte parejo: 4 conceptos = 2 y 2
+      for (let i = 0; i < a.conceptos.length; i += tam) {
+      const cs = a.conceptos.slice(i, i + tam), fotos = [];
       for (let k = 0; fotos.length < 4 && k < 4; k++) cs.forEach(c => { if (fotos.length < 4 && c.fotos[k]) fotos.push(c.fotos[k]); });
-      a.conceptos.forEach(c => c.fotos.forEach(f => { if (fotos.length < 4 && !fotos.includes(f)) fotos.push(f); }));
+      // si faltan fotos se completan con fotos anteriores de los MISMOS conceptos de la lámina (no de otros)
+      for (let k = 0; fotos.length < 4 && k < 6; k++) cs.forEach(c => { const f = (c.prev || [])[k]; if (fotos.length < 4 && f && !fotos.includes(f)) fotos.push(f); });
       bloques.push({ area: a.nombre, filas: cs.map(filaConcepto), fotos });
     } });
     const activas = []; const vistos = new Set();
@@ -355,6 +358,7 @@
       sel.forEach(e => { const k = e.concepto_clave, cc = S.byCode.get(k) || {};
         if (!m.has(k)) m.set(k, { clave: k, desc: e.descripcion && e.descripcion !== 'Avance Capturado' ? e.descripcion : corto(cc.descripcion, 90), unidad: cc.unidad, cant: 0, pct: 0, fotos: [] });
         const x = m.get(k); x.cant += Number(e.cantidad) || 0; x.pct = Math.max(x.pct, Number(e.avance_pct) || 0); x.fotos.push(...(e.fotos || [])); });
+      m.forEach(x => { x.prev = S.ev.filter(e => e.concepto_clave === x.clave && semDe(e) < ult).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).flatMap(e => e.fotos || []); });
       return { p, nombre: nombreP(p), conceptos: [...m.values()] };
     });
     const atr = hojas().filter(cc => finC(cc) && finC(cc) < corte && avanceC(cc) < 100 && !cc.fecha_fin_real).map(cc => {
@@ -381,6 +385,7 @@
       fecha_inicio: c.inicio || S.obra.fecha_inicio, fecha_entrega: c.entrega || S.obra.fecha_fin_programada, fecha_fin_real: null,
       semanasTot: tot, fotosUbicacion: (c.ubicacion || []).length === 3 ? c.ubicacion : null };
     const k = S.cover && S.cover[w]; if (k) { const [id, i] = k.split(':'); const e = S.ev.find(x => x.id === id); if (e && e.fotos) obra.portada = e.fotos[+i]; }
+    if (c.portada) obra.portada = c.portada;   // la portada es la foto general de la obra guardada en Datos Winstar
     const d = datosWinstar(obra, W, { clima: sem.clima.map(x => ({ fecha: x.fecha ? fmtF(x.fecha) : '', tipo: x.tipo, tiempo: x.tiempo })),
       pendientes: sem.pendientes.map(x => ({ texto: x.texto, responsable: x.responsable, fecha: x.fecha ? fmtF(x.fecha) : '' })), observaciones: sem.observaciones });
     // Gantt
