@@ -1064,7 +1064,7 @@ function vSemana(){
     S.reportes=await todos('obra_reportes','*',x=>x.eq('obra_id',S.obra.id));toast('Semana '+w+' marcada como enviada');pintar();}catch(e){toast(e.message);}};
 }
 /* funciones que usa winstar-reporte.js (la app corre dentro de su propio bloque) */
-function clasApp(){return {S,$,esc,IC,form,cerrarForm,toast,comprimir,uuid,semana,rango,today,fmtF,iso,corto,cmpCode,avanceC,finC,hojas,etiquetaPartida,abrirBuscador,num,zonaSoltar,enviarEvidencia,colaPut,aplicarLocal,actualizarAvance,pintar};}
+function clasApp(){return {S,$,esc,IC,form,cerrarForm,toast,comprimir,uuid,semana,rango,today,fmtF,iso,corto,cmpCode,avanceC,finC,hojas,etiquetaPartida,abrirBuscador,num,zonaSoltar,enviarEvidencia,colaPut,aplicarLocal,actualizarAvance,pintar,q};}
 function winApp(){return {S,urlCache,firmar,subir,form,cerrarForm,toast,$,esc,IC,comprimir,rango,iso,semana,hojas,finC,avanceC,pd,DAY,corto,cmpCode,partidas,programadoPartida,avanceGeneral,avancePartida,fmtF};}
 function pintarEvidencias(box,l){
   box.innerHTML=l.map(e=>{const c=S.byCode.get(e.concepto_clave);const borr=e.creado_por===S.me.email||puedeAdm();
