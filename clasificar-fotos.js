@@ -91,7 +91,8 @@
             : '<p class="help">Elige primero el área o escribe en el buscador.</p>'}</div>
           ${area ? (st.nuevoAd ? `<div style="border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px"><b>Nuevo concepto adicional en ${esc(nomArea(area))}</b>
             <p class="help" style="margin:4px 0 6px">Para trabajos que no vienen en el catálogo (ej. cerámica de baño). Se agrega como <b>${esc(claveAd())}</b> sin tocar los conceptos que ya existen.</p>
-            <textarea id="cf-adD" placeholder="Descripción. Ej: Suministro y colocación de cerámica en muros de baño"></textarea>
+            <label for="cf-adK" style="margin-top:0">Clave (la del presupuesto de adicionales, ej. AD-33)</label><input id="cf-adK" value="${esc(claveAd())}" autocomplete="off">
+            <label for="cf-adD">Descripción</label><textarea id="cf-adD" placeholder="Descripción. Ej: Suministro y colocación de cerámica en muros de baño"></textarea>
             <div class="row2"><div><label for="cf-adU">Unidad</label><input id="cf-adU" placeholder="m2, pza, lote"></div><div><label for="cf-adQ">Cantidad total (opcional)</label><input id="cf-adQ" type="number" step="any" inputmode="decimal"></div></div>
             <div class="btns" style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px"><button class="btn ghost" id="cf-adX" type="button">Cancelar</button><button class="btn red" id="cf-adS" type="button">${IC.check}Agregar y marcar en esta foto</button></div></div>`
             : `<button class="linkbtn" id="cf-ad" type="button">+ Agregar concepto adicional (no está en el catálogo)</button>`) : ''}</div>`}
@@ -122,7 +123,8 @@
       if (!desc) { toast('Escribe la descripción del concepto adicional'); $('cf-adD').focus(); return; }
       const b = $('cf-adS'); b.disabled = true;
       try {
-        const clave = claveAd(), cant = $('cf-adQ').value === '' ? null : Number($('cf-adQ').value);
+        const clave = ($('cf-adK').value || claveAd()).toUpperCase().replace(/\s+/g, ''), cant = $('cf-adQ').value === '' ? null : Number($('cf-adQ').value);
+        if (S.byCode.has(clave)) { toast('Ya existe el concepto ' + clave + ': búscalo en la lista'); b.disabled = false; return; }
         const orden = Math.max(0, ...S.cat.map(x => Number(x.orden) || 0)) + 1;
         const fila = await q(x => x.from('obra_conceptos').insert({ obra_id: S.obra.id, clave, partida: st.area, nivel: 2, descripcion: desc, unidad: $('cf-adU').value.trim() || null,
           cantidad: cant, es_grupo: false, es_equipo: false, es_adicional: true, orden }).select().single());
