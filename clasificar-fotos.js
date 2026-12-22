@@ -64,15 +64,16 @@
       if (!f) { st.i = 0; return paso1(); }
       const area = st.area || (f.claves[0] && (S.byCode.get(f.claves[0]) || {}).partida) || null;
       st.area = area;
-      const prev = p[st.i - 1];
+      const prev = p[st.i - 1], ancho = window.innerWidth >= 900;
       const strip = p.map((x, k) => { const e = lista(x), col = e === 'ok' ? 'var(--ok)' : e === 'general' ? '#98a2b3' : 'transparent';
         return `<button type="button" data-j="${k}" title="Foto ${k + 1}" style="flex:0 0 auto;padding:0;border:3px solid ${k === st.i ? 'var(--red)' : col};border-radius:8px;overflow:hidden;width:54px;height:54px;cursor:pointer;background:#e8ebf3"><img src="${x.url}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;${e === 'general' ? 'opacity:.4' : ''}"></button>`; }).join('');
       return `${barra()}
         <div id="cf-strip" style="display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px">${strip}</div>
+        <div style="${ancho ? 'display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start' : ''}"><div style="${ancho ? 'position:sticky;top:0' : ''}">
         <div class="card" style="margin-top:0">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>Foto ${st.i + 1} de ${p.length}</b>
             <span class="help" style="margin:0">Teclas: ← → para moverte, G = vista general, A = igual que la anterior</span></div>
-          <img src="${f.url}" alt="" style="width:100%;max-height:46vh;object-fit:contain;background:#111;border-radius:10px;display:block">
+          <img src="${f.url}" alt="" style="width:100%;max-height:${ancho ? 58 : 46}vh;object-fit:contain;background:#111;border-radius:10px;display:block">
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${f.general ? '<span class="chip gray">Vista general · no se sube</span>' :
             f.claves.length ? f.claves.map(k => `<span class="chip ok" style="display:inline-flex;gap:6px;align-items:center">${esc(k)} ${esc(corto((S.byCode.get(k) || {}).descripcion, 40))}<button type="button" data-x="${esc(k)}" aria-label="Quitar" style="border:0;background:none;color:inherit;cursor:pointer;font-weight:700">×</button></span>`).join('') : '<span class="chip warn">Sin concepto todavía</span>'}</div>
           <div class="btns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
@@ -80,15 +81,15 @@
             <button class="btn ${f.claves.length || f.general ? 'red' : 'ghost'}" id="cf-sig" type="button">${st.i < p.length - 1 ? 'Siguiente →' : 'Terminar'}</button>
             <button class="btn ghost" id="cf-gen" type="button">${f.general ? 'Quitar vista general' : 'Vista general (no se sube)'}</button>
             <button class="btn ghost" id="cf-igu" type="button" ${prev && (prev.claves.length || prev.general) ? '' : 'disabled'}>Igual que la anterior</button>
-          </div></div>
-        ${f.general ? '' : `<div class="card"><div class="step${area ? ' done' : ''}"><i>A</i>Área</div>
+          </div></div></div><div>
+        ${f.general ? '<div class="card" style="margin-top:0"><p class="help">Esta foto queda fuera del reporte.</p></div>' : `<div class="card" style="margin-top:0"><div class="step${area ? ' done' : ''}"><i>A</i>Área</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">${areas().map(a => `<button type="button" class="chip ${area === a ? '' : 'gray'}" data-a="${esc(a)}" style="border:0;cursor:pointer;font-size:13px">${esc(a)}.00 ${esc(corto(nomArea(a), 28))}</button>`).join('')}</div></div>
         <div class="card"><div class="step${f.claves.length ? ' done' : ''}"><i>B</i>Conceptos que se ven en esta foto <small style="font-weight:400">(puedes marcar varios)</small></div>
           <input id="cf-q" placeholder="Buscar: castillo, firme, registro… (busca en todas las áreas)" value="${esc(st.filtro)}">
-          <div style="max-height:360px;overflow:auto;margin-top:8px">${area || st.filtro ? sugeridos(area).map(([t, l]) => l.length ? `<p class="help" style="margin:10px 0 4px"><b>${t}</b> (${l.length})</p>` + l.slice(0, 80).map(c => { const on = f.claves.includes(c.clave);
+          <div style="max-height:${ancho ? '52vh' : '360px'};overflow:auto;margin-top:8px">${area || st.filtro ? sugeridos(area).map(([t, l]) => l.length ? `<p class="help" style="margin:10px 0 4px"><b>${t}</b> (${l.length})</p>` + l.slice(0, 80).map(c => { const on = f.claves.includes(c.clave);
             return `<button type="button" class="item" data-c="${esc(c.clave)}" style="width:100%;text-align:left;display:flex;gap:10px;align-items:flex-start;${on ? 'background:#e1f3e8;' : ''}"><span style="flex:0 0 22px;height:22px;border-radius:6px;border:2px solid ${on ? 'var(--ok)' : '#c4cad8'};background:${on ? 'var(--ok)' : '#fff'};color:#fff;display:grid;place-items:center;font-weight:700">${on ? '✓' : ''}</span><span><span class="code">${esc(c.clave)}</span>${esc(corto(c.descripcion, 95))}<small style="display:block">${esc(c.unidad || '')} · avance ${num(avanceC(c))}%</small></span></button>`; }).join('') : '').join('')
             : '<p class="help">Elige primero el área o escribe en el buscador.</p>'}</div></div>`}
-        <div style="height:8px"></div>`;
+        </div></div><div style="height:8px"></div>`;
     }
     function paso3() {
       const p = pend(), m = new Map();
